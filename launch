@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+KERNEL_VERSION="${KERNEL_VERSION:-5.4}"
+QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"
+
+# Debug toggles:
+# - QEMU GDB stub (external): exposes a remote target for the whole VM.
+# - KGDB (in-kernel): kernel must be built with KGDB and enabled via cmdline (kgdboc=...).
+: "${GDB:=1}"
+: "${GDB_PORT:=1234}"
+: "${GDBWAIT:=0}"     # 1 => QEMU starts paused (-S) until you attach
+: "${KGDB:=0}"
+: "${KGDB_PORT:=4444}" # tcp port that backs ttyS1 when KGDB=1
+: "${KGDBWAIT:=1}"    # 1 => kernel waits early for kgdb connect (kgdbwait)
+
+# build root fs
+
+pushd fs || exit
+find . -print0 | cpio --null -ov --format=newc | gzip -9 >../initramfs.cpio.gz
+popd || exit
+
+# launch
+
+append="console=ttyS0 nokaslr"
+qemu_args=()
+
+if [[ "$GDB" == "1" ]]; then
+  qemu_args+=(-gdb "tcp::${GDB_PORT},server,nowait")
+  if [[ "$GDBWAIT" == "1" ]]; then
+    qemu_args+=(-S)
+  fi
+fi
+
+if [[ "$KGDB" == "1" ]]; then
+  # Keep normal console on ttyS0 (stdio) and expose ttyS1 over TCP for kgdboc.
+  qemu_args+=(-serial "tcp::${KGDB_PORT},server,nowait")
+  append+=" kgdboc=ttyS1,115200"
+  if [[ "$KGDBWAIT" == "1" ]]; then
+    append+=" kgdbwait"
+  fi
+fi
+
+"$QEMU_BIN" \
+  -kernel "linux-$KERNEL_VERSION/arch/x86/boot/bzImage" \
+  -initrd "$PWD/initramfs.cpio.gz" \
+  -fsdev local,security_model=passthrough,id=fsdev0,path="$HOME" \
+  -device virtio-9p-pci,id=fs0,fsdev=fsdev0,mount_tag=hostshare \
+  -nographic \
+  -monitor none \
+  "${qemu_args[@]}" \
+  -append "$append"

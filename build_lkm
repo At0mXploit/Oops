@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+echo "[*] Building LKM modules..."
+cd src
+make -j"$(nproc)" all
+cd ..
+
+# Avoid a confusing "cp: cannot stat" if no modules were built.
+mapfile -t KOS < <(ls -1 src/*.ko 2>/dev/null || true)
+if (( ${#KOS[@]} == 0 )); then
+  echo "[-] No .ko files found in src/. Did the build succeed?" >&2
+  exit 1
+fi
+
+cp "${KOS[@]}" fs/
