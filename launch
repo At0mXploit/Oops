@@ -14,6 +14,7 @@ QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"
 : "${KGDB:=0}"
 : "${KGDB_PORT:=4444}" # tcp port that backs ttyS1 when KGDB=1
 : "${KGDBWAIT:=1}"    # 1 => kernel waits early for kgdb connect (kgdbwait)
+: "${KASLR:=0}"       # 0 => disable KASLR (adds nokaslr), 1 => enable KASLR
 
 # build root fs
 
@@ -23,8 +24,15 @@ popd || exit
 
 # launch
 
-append="console=ttyS0 nokaslr"
+append="console=ttyS0"
 qemu_args=()
+
+if [[ "$KASLR" == "0" ]]; then
+  append+=" nokaslr"
+elif [[ "$KASLR" != "1" ]]; then
+  echo "[-] Invalid KASLR value: $KASLR (expected 0 or 1)" >&2
+  exit 2
+fi
 
 if [[ "$GDB" == "1" ]]; then
   qemu_args+=(-gdb "tcp::${GDB_PORT},server,nowait")

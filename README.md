@@ -2,6 +2,8 @@
 
 *A Linux kernel development and exploitation lab.*
 
+![konata](https://github.com/user-attachments/assets/b866346a-2a98-4677-9d90-f79a02134dd0)
+
 The goal is to make it easy to build a kernel + BusyBox initramfs, boot it in QEMU, and iterate on LKMs/exploit dev with a working GDB setup.
 
 ## Why (not “just QEMU”)?
@@ -10,7 +12,7 @@ You *are* using QEMU, but the hard part is reproducibly building a kernel + a bo
 
 - Docker makes the build reproducible: kernel/BusyBox builds depend on toolchain and system packages; Docker pins the environment so it builds consistently across machines.
 - This repo gives you a ready initramfs and boot config: `fs/` + `./launch` produce a bootable initramfs, mount your host `$HOME` into the guest, and set a sane kernel cmdline.
-- It is configured for debugging and research: QEMU is started with a GDB stub (`-s`) and `nokaslr`, and the kernel build enables debug info/frame pointers to make debugging workable.
+- It is configured for debugging and research: QEMU can expose a GDB stub and lets you run with KASLR enabled or disabled, while the kernel build enables debug info/frame pointers to make debugging workable.
 - It supports fast LKM iteration: `src/` + `./build_lkm` builds `.ko` modules against the same kernel tree and drops them into the initramfs so you can load them in the guest.
 
 ## Prerequisite
@@ -70,6 +72,9 @@ Running the kernel:
 Notes:
 - Your host `$HOME` is mounted in the guest as `/home/oops` (via virtio-9p).
 - If you built LKMs and copied them into `fs/`, they will show up in the guest as `/*.ko`.
+- KASLR toggle:
+  - `KASLR=0 ./launch` disables KASLR (default, adds `nokaslr`).
+  - `KASLR=1 ./launch` enables KASLR.
 
 ## Debug
 
@@ -93,6 +98,8 @@ Useful toggles:
 GDB_PORT=1234 ./launch          # change port
 GDBWAIT=1 ./launch              # QEMU starts paused until you attach (adds -S)
 GDB=0 ./launch                  # disable the QEMU gdb stub
+KASLR=0 ./launch                # disable KASLR (default)
+KASLR=1 ./launch                # enable KASLR
 ```
 
 Basic test flow (recommended for first run):
